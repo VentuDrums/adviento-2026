@@ -10,17 +10,27 @@ const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const C = (...p) => join(raiz, "contenido", ...p);
 const D = (...p) => join(raiz, "datos", ...p);
 
-const normalizar = (t) => t.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ");
-const palabra = readFileSync(C("clave.txt"), "utf8");
+const normalizar = (t) => t.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
+// Una palabra secreta por línea; cualquiera de ellas abre el calendario.
+const palabras = readFileSync(C("clave.txt"), "utf8").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 const dias = JSON.parse(readFileSync(C("dias.json"), "utf8"));
 
-const indicePrevio = existsSync(D("indice.json")) ? JSON.parse(readFileSync(D("indice.json"), "utf8")) : {};
-const sal = indicePrevio.sal || Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64");
+// Llave interna con la que se cifra todo. Se guarda en privado para no tener que recifrar si cambian las palabras.
+if (!existsSync(C("llave-maestra.txt"))) writeFileSync(C("llave-maestra.txt"), Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64"));
+const maestra = Buffer.from(readFileSync(C("llave-maestra.txt"), "utf8").trim(), "base64");
+const clave = await crypto.subtle.importKey("raw", maestra, "AES-GCM", false, ["encrypt"]);
 
-const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(normalizar(palabra)), "PBKDF2", false, ["deriveKey"]);
-const clave = await crypto.subtle.deriveKey(
-  { name: "PBKDF2", salt: Buffer.from(sal, "base64"), iterations: 200000, hash: "SHA-256" },
-  base, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+// Cada palabra "envuelve" la llave interna
+const llaves = [];
+for (const palabra of palabras) {
+  const sal = crypto.getRandomValues(new Uint8Array(16));
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(normalizar(palabra)), "PBKDF2", false, ["deriveKey"]);
+  const kek = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: sal, iterations: 200000, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const env = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, kek, maestra);
+  llaves.push({ sal: Buffer.from(sal).toString("base64"), envuelta: Buffer.concat([Buffer.from(iv), Buffer.from(env)]).toString("base64") });
+}
 
 async function cifrar(obj, ruta) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -31,7 +41,7 @@ async function cifrar(obj, ruta) {
 // Para no reescribir archivos que no han cambiado
 const rutaCache = C(".cache.json");
 const cache = existsSync(rutaCache) ? JSON.parse(readFileSync(rutaCache, "utf8")) : {};
-const huellaClave = createHash("sha256").update(sal + normalizar(palabra)).digest("hex");
+const huellaClave = createHash("sha256").update(maestra).digest("hex");
 if (cache.clave !== huellaClave) { for (const k of Object.keys(cache)) delete cache[k]; cache.clave = huellaClave; }
 
 await cifrar({ ok: true }, D("comprobar.bin"));
@@ -60,6 +70,6 @@ for (const f of readdirSync(D())) {
 }
 
 conContenido.sort((a, b) => a - b);
-writeFileSync(D("indice.json"), JSON.stringify({ sal, dias: conContenido }, null, 2) + "\n");
+writeFileSync(D("indice.json"), JSON.stringify({ llaves, dias: conContenido }, null, 2) + "\n");
 writeFileSync(rutaCache, JSON.stringify(cache));
 console.log(`Listo. Días con contenido: ${conContenido.join(", ") || "ninguno"}`);

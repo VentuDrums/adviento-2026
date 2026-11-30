@@ -6,7 +6,7 @@ Web estática en GitHub Pages. Carlos manda el contenido de cada día y Claude l
 - Para añadir/editar un día: copiar fotos a `contenido/fotos/`, añadir la entrada en `contenido/dias.json`
   (claves "1".."25": titulo, mensaje, recuerdo, cancion, cancion_texto, fotos[], firma), luego
   `node herramientas/publicar.mjs` (cifra todo en `datos/`), commit y push a main.
-- Cambiar la palabra secreta: editar `contenido/clave.txt` y volver a ejecutar publicar (recifra todo).
-  Al cambiarla, Sandra tendrá que escribirla de nuevo.
+- Palabras secretas: una por línea en `contenido/clave.txt` (ahora dos, ambas válidas). Envuelven una llave interna (`contenido/llave-maestra.txt`, no perderla: sin ella hay que recifrar todo). Tras cambiarlas, ejecutar publicar.
+- Si un día no tiene fotos, la canción va arriba como protagonista.
 - Las casillas se abren según la fecha en hora de España. Probar en local con `?hoy=2026-12-05` (solo funciona en localhost).
 - Si la casilla del día no tiene contenido, sale un mensaje de espera.

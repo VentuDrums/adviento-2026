@@ -293,3 +293,7 @@ h1 {
   .guirnalda .bombilla, .casilla.hoy .puerta, .carta[open] { animation: none; }
   .casilla .puerta { transition: none; }
 }
+
+/* Canción como contenido principal del día */
+.carta .musica.principal { margin: 0 0 1.5rem; padding: 1rem; background: var(--verde-osc); border-radius: var(--r-lg); box-shadow: 0 8px 20px rgba(15,58,34,.3); }
+.carta .musica.principal .etiqueta-musica { color: var(--oro-claro); font-size: 1.8rem; }

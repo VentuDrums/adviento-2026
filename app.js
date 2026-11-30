@@ -68,7 +68,7 @@ const ACEBO = `<svg viewBox="0 0 64 28" aria-hidden="true"><use href="#i-acebo"/
 
 const $ = (s) => document.querySelector(s);
 let clave = null;      // CryptoKey derivada de la palabra secreta
-let indice = null;     // { sal, dias: [números con contenido] }
+let indice = null;     // { llaves: [{sal, envuelta}], dias: [números con contenido] }
 
 /* ---------------- Fecha (hora de España) ---------------- */
 function hoyEnEspaña() {
@@ -95,13 +95,21 @@ function diaDeHoy() {
 /* ---------------- Cifrado ---------------- */
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 function normalizar(t) {
-  return t.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ");
+  return t.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ");
 }
-async function derivarClave(texto, sal) {
+// Prueba la palabra con cada llave guardada; si una encaja, saca la llave interna del calendario.
+async function abrirConPalabra(texto) {
   const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(normalizar(texto)), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt: b64(sal), iterations: 200000, hash: "SHA-256" },
-    base, { name: "AES-GCM", length: 256 }, true, ["decrypt"]);
+  for (const { sal, envuelta } of indice.llaves) {
+    const kek = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(sal), iterations: 200000, hash: "SHA-256" },
+      base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const e = b64(envuelta);
+    try {
+      const raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: e.slice(0, 12) }, kek, e.slice(12));
+      return crypto.subtle.importKey("raw", raw, "AES-GCM", true, ["decrypt"]);
+    } catch { /* no es esta, probamos la siguiente */ }
+  }
+  throw new Error("palabra-incorrecta");
 }
 async function descifrar(ruta) {
   const r = await fetch(ruta, { cache: "no-store" });
@@ -141,7 +149,7 @@ $("#form-llave").addEventListener("submit", async (e) => {
   const boton = e.target.querySelector("button");
   boton.disabled = true; $("#error-llave").textContent = "";
   try {
-    clave = await derivarClave($("#clave").value, indice.sal);
+    clave = await abrirConPalabra($("#clave").value);
     await descifrar("datos/comprobar.bin");
     await guardarClave();
     $("#llave").hidden = true;
@@ -218,9 +226,9 @@ async function abrirCasilla(n, boton) {
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const parrafos = (t) => esc(t).split(/\n\s*\n/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 
-function insertarMusica(url) {
+function insertarMusica(url, grande = false) {
   const sp = url.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/);
-  if (sp) return `<iframe src="https://open.spotify.com/embed/${sp[1]}/${sp[2]}?theme=0" height="${sp[1] === "track" ? 152 : 352}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+  if (sp) return `<iframe src="https://open.spotify.com/embed/${sp[1]}/${sp[2]}?theme=0" height="${sp[1] === "track" && !grande ? 152 : 352}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
   const yt = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([\w-]{11})/);
   if (yt) return `<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" style="aspect-ratio:16/9;height:auto" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
   return "";
@@ -237,14 +245,18 @@ function pintarCarta(n, d) {
         <p>Vuelve en un ratito ✨</p>
       </div>`;
   } else {
+    // Sin fotos, la canción pasa a ser lo principal y va arriba, en grande
+    const principal = !(d.fotos || []).length && d.cancion;
+    const musica = d.cancion ? `<div class="musica${principal ? " principal" : ""}"><p class="etiqueta-musica">♫ ${esc(d.cancion_texto || "Nuestra canción de hoy")}</p>${insertarMusica(d.cancion, principal)}</div>` : "";
     const fotos = (d.fotos || []).map((f) => `<figure><img src="${f}" alt=""></figure>`).join("");
     cuerpo.innerHTML = `
       <p class="fecha">${ACEBO}${MESES_DIA(n)}</p>
       <h2 id="carta-titulo">${esc(d.titulo || (n === ULTIMO_DIA ? "¡Feliz Navidad!" : "Para ti"))}</h2>
+      ${principal ? musica : ""}
       ${fotos ? `<div class="fotos ${d.fotos.length > 1 ? "varias" : ""}">${fotos}</div>` : ""}
       ${d.mensaje ? `<div class="mensaje">${parrafos(d.mensaje)}</div>` : ""}
       ${d.recuerdo ? `<div class="recuerdo"><b>Un recuerdo</b>${parrafos(d.recuerdo)}</div>` : ""}
-      ${d.cancion ? `<div class="musica"><p class="etiqueta-musica">♫ ${esc(d.cancion_texto || "Nuestra canción de hoy")}</p>${insertarMusica(d.cancion)}</div>` : ""}
+      ${principal ? "" : musica}
       ${d.firma !== "" ? `<p class="firma">${esc(d.firma || "Carlos ♡")}</p>` : ""}`;
   }
   const dlg = $("#carta");

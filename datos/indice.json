@@ -1,4 +1,15 @@
 {
-  "sal": "lzLIByeq+bQUt8Lv87l6UQ==",
-  "dias": []
+  "llaves": [
+    {
+      "sal": "+V/9FfjzzGZaorDQPHR/UA==",
+      "envuelta": "qiUXm289kg9UHqCDieFJJufoZlfvvxEWrQkHWvC2UEBGGBeh8aoO99HxWscVvRnsaTYY1K22UDyJxDLd"
+    },
+    {
+      "sal": "e3YcMkJPI4xKbbbXv0z2JA==",
+      "envuelta": "H1E1zMeHuF0/Qt2pGFH//Z7WDyMru8hPnH5BQSCzcBYb+IKjBzf5MG/ykQRwz19e4vk+JLvI0gzVQs+C"
+    }
+  ],
+  "dias": [
+    1
+  ]
 }
