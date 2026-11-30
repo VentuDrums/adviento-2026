@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#4a0f1b">
+<title>Para Sandra · Adviento</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="nieve" aria-hidden="true"></canvas>
+
+<!-- Entrada con llave -->
+<section id="llave" class="llave" hidden>
+  <div class="tarjeta">
+    <div class="lazo" aria-hidden="true">🎀</div>
+    <p class="mano">Para Sandra</p>
+    <h1>Un regalo cada día</h1>
+    <p class="sub">Este calendario está cerrado con llave.<br>Escribe la palabra secreta para entrar.</p>
+    <form id="form-llave" autocomplete="off">
+      <input id="clave" type="password" placeholder="Palabra secreta" aria-label="Palabra secreta" required>
+      <button type="submit">Abrir</button>
+    </form>
+    <p id="error-llave" class="error" role="alert"></p>
+  </div>
+</section>
+
+<!-- Calendario -->
+<main id="calendario" class="calendario" hidden>
+  <header class="cabecera">
+    <p class="mano">Para Sandra</p>
+    <h1>Calendario de Adviento</h1>
+    <p id="estado" class="sub"></p>
+  </header>
+  <div id="rejilla" class="rejilla"></div>
+  <footer class="pie">Hecho con cariño, una casilla cada día ✦</footer>
+</main>
+
+<!-- Contenido de la casilla -->
+<dialog id="carta" class="carta">
+  <button class="cerrar" id="cerrar" aria-label="Cerrar">×</button>
+  <div id="carta-cuerpo"></div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

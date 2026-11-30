@@ -1,0 +1,207 @@
+"use strict";
+
+const AÑO = 2026;
+const ULTIMO_DIA = 25;
+// Orden "desordenado" de las casillas, como en un calendario de verdad. El 25 va al final, grande.
+const ORDEN = [7, 18, 3, 12, 22, 1, 15, 9, 20, 5, 13, 24, 2, 17, 10, 21, 6, 14, 19, 4, 11, 23, 8, 16, 25];
+const MESES_DIA = (d) => `${d} de diciembre`;
+
+const $ = (s) => document.querySelector(s);
+let clave = null;      // CryptoKey derivada de la palabra secreta
+let indice = null;     // { sal, dias: [números con contenido] }
+
+/* ---------------- Fecha (hora de España) ---------------- */
+function hoyEnEspaña() {
+  // Solo para probar en local: ?hoy=2026-12-05
+  const local = ["localhost", "127.0.0.1", ""].includes(location.hostname);
+  const forzado = new URLSearchParams(location.search).get("hoy");
+  if (local && forzado) { const [a, m, d] = forzado.split("-").map(Number); return { a, m, d }; }
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(new Date());
+  const v = (t) => Number(p.find((x) => x.type === t).value);
+  return { a: v("year"), m: v("month"), d: v("day") };
+}
+function diaAbrible(n) {
+  const h = hoyEnEspaña();
+  if (h.a > AÑO) return true;
+  if (h.a < AÑO || h.m < 12) return false;
+  return h.d >= n;
+}
+function diaDeHoy() {
+  const h = hoyEnEspaña();
+  return h.a === AÑO && h.m === 12 && h.d <= ULTIMO_DIA ? h.d : null;
+}
+
+/* ---------------- Cifrado ---------------- */
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+function normalizar(t) {
+  return t.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ");
+}
+async function derivarClave(texto, sal) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(normalizar(texto)), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: b64(sal), iterations: 200000, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, true, ["decrypt"]);
+}
+async function descifrar(ruta) {
+  const r = await fetch(ruta, { cache: "no-store" });
+  if (!r.ok) throw new Error("sin-archivo");
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  const plano = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, clave, bytes.slice(12));
+  return JSON.parse(new TextDecoder().decode(plano));
+}
+async function guardarClave() {
+  const raw = await crypto.subtle.exportKey("raw", clave);
+  localStorage.setItem("adviento-llave", btoa(String.fromCharCode(...new Uint8Array(raw))));
+}
+async function recuperarClave() {
+  const g = localStorage.getItem("adviento-llave");
+  if (!g) return null;
+  return crypto.subtle.importKey("raw", b64(g), "AES-GCM", true, ["decrypt"]);
+}
+
+/* ---------------- Casillas abiertas (recordadas en el móvil) ---------------- */
+const abiertas = new Set(JSON.parse(localStorage.getItem("adviento-abiertas") || "[]"));
+const marcarAbierta = (n) => { abiertas.add(n); localStorage.setItem("adviento-abiertas", JSON.stringify([...abiertas])); };
+
+/* ---------------- Pantallas ---------------- */
+async function arrancar() {
+  indice = await (await fetch("datos/indice.json", { cache: "no-store" })).json();
+  clave = await recuperarClave();
+  if (clave) {
+    try { await descifrar("datos/comprobar.bin"); return mostrarCalendario(); }
+    catch { clave = null; localStorage.removeItem("adviento-llave"); }
+  }
+  $("#llave").hidden = false;
+  $("#clave").focus();
+}
+
+$("#form-llave").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const boton = e.target.querySelector("button");
+  boton.disabled = true; $("#error-llave").textContent = "";
+  try {
+    clave = await derivarClave($("#clave").value, indice.sal);
+    await descifrar("datos/comprobar.bin");
+    await guardarClave();
+    $("#llave").hidden = true;
+    mostrarCalendario();
+  } catch {
+    clave = null;
+    $("#error-llave").textContent = "Mmm… esa no es. Prueba otra vez ♡";
+    const t = $(".tarjeta"); t.classList.remove("temblor"); void t.offsetWidth; t.classList.add("temblor");
+  } finally { boton.disabled = false; }
+});
+
+function mostrarCalendario() {
+  $("#calendario").hidden = false;
+  const hoy = diaDeHoy();
+  const h = hoyEnEspaña();
+  const estado = $("#estado");
+  if (h.a === AÑO && h.m < 12) estado.textContent = "La primera casilla se abre el 1 de diciembre. Ya queda poco…";
+  else if (hoy) estado.textContent = abiertas.has(hoy) ? "Ya has abierto la de hoy. Mañana, otra ✨" : `Hoy es ${MESES_DIA(hoy)}. Tu casilla te está esperando.`;
+  else estado.textContent = "Puedes volver a abrir todas las casillas cuando quieras.";
+
+  const rejilla = $("#rejilla");
+  rejilla.innerHTML = "";
+  for (const n of ORDEN) {
+    const b = document.createElement("button");
+    b.className = "casilla";
+    b.dataset.dia = n;
+    const puede = diaAbrible(n);
+    if (n === ULTIMO_DIA) b.classList.add("navidad");
+    if (!puede) b.classList.add("cerrada");
+    if (n === hoy && !abiertas.has(n)) b.classList.add("hoy");
+    if (puede && abiertas.has(n)) b.classList.add("abierta");
+    b.setAttribute("aria-label", puede ? `Abrir el ${MESES_DIA(n)}` : `${MESES_DIA(n)}, todavía cerrada`);
+    b.innerHTML = `
+      <span class="hueco">${n === ULTIMO_DIA ? "🎄" : "✨"}</span>
+      <span class="puerta"><span class="numero">${n === ULTIMO_DIA ? `25<small>Navidad</small>` : n}</span></span>`;
+    b.addEventListener("click", () => abrirCasilla(n, b));
+    rejilla.appendChild(b);
+  }
+}
+
+async function abrirCasilla(n, boton) {
+  if (!diaAbrible(n)) {
+    boton.animate([{ transform: "rotate(0)" }, { transform: "rotate(-3deg)" }, { transform: "rotate(3deg)" }, { transform: "rotate(0)" }], { duration: 350 });
+    return;
+  }
+  const yaAbierta = boton.classList.contains("abierta");
+  boton.classList.add("abierta");
+  boton.classList.remove("hoy");
+  const tiene = indice.dias.includes(n);
+  if (tiene) marcarAbierta(n);
+  // Deja que se vea la puerta abriéndose antes de mostrar la carta
+  const espera = yaAbierta ? 0 : 750;
+  const contenido = tiene ? descifrar(`datos/dia-${String(n).padStart(2, "0")}.bin`).catch(() => null) : Promise.resolve(null);
+  const [datos] = await Promise.all([contenido, new Promise((r) => setTimeout(r, espera))]);
+  pintarCarta(n, datos);
+  if (!tiene) { boton.classList.remove("abierta"); }
+}
+
+/* ---------------- Carta ---------------- */
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const parrafos = (t) => esc(t).split(/\n\s*\n/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
+
+function insertarMusica(url) {
+  const sp = url.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/);
+  if (sp) return `<iframe src="https://open.spotify.com/embed/${sp[1]}/${sp[2]}?theme=0" height="${sp[1] === "track" ? 152 : 352}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+  const yt = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([\w-]{11})/);
+  if (yt) return `<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" style="aspect-ratio:16/9;height:auto" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
+  return "";
+}
+
+function pintarCarta(n, d) {
+  const cuerpo = $("#carta-cuerpo");
+  if (!d) {
+    cuerpo.innerHTML = `
+      <div class="espera">
+        <div class="grande">🎁</div>
+        <p class="fecha">${MESES_DIA(n)}</p>
+        <h2>Tu sorpresa de hoy se está envolviendo…</h2>
+        <p>Vuelve en un ratito ✨</p>
+      </div>`;
+  } else {
+    const fotos = (d.fotos || []).map((f) => `<figure><img src="${f}" alt=""></figure>`).join("");
+    cuerpo.innerHTML = `
+      <p class="fecha">${MESES_DIA(n)}</p>
+      <h2>${esc(d.titulo || (n === ULTIMO_DIA ? "¡Feliz Navidad!" : "Para ti"))}</h2>
+      ${fotos ? `<div class="fotos ${d.fotos.length > 1 ? "varias" : ""}">${fotos}</div>` : ""}
+      ${d.mensaje ? `<div class="mensaje">${parrafos(d.mensaje)}</div>` : ""}
+      ${d.recuerdo ? `<div class="recuerdo"><b>Un recuerdo</b>${parrafos(d.recuerdo)}</div>` : ""}
+      ${d.cancion ? `<div class="musica"><p class="etiqueta">♫ ${esc(d.cancion_texto || "Nuestra canción de hoy")}</p>${insertarMusica(d.cancion)}</div>` : ""}
+      ${d.firma !== "" ? `<p class="firma">${esc(d.firma || "Carlos ♡")}</p>` : ""}`;
+  }
+  const dlg = $("#carta");
+  dlg.showModal();
+  dlg.scrollTop = 0;
+}
+$("#cerrar").addEventListener("click", () => $("#carta").close());
+$("#carta").addEventListener("close", () => { $("#carta-cuerpo").innerHTML = ""; mostrarCalendario(); });
+$("#carta").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+
+/* ---------------- Nieve ---------------- */
+(function nieve() {
+  const c = $("#nieve"), x = c.getContext("2d");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let copos = [], w, h;
+  const tam = () => {
+    w = c.width = innerWidth * devicePixelRatio; h = c.height = innerHeight * devicePixelRatio;
+    copos = Array.from({ length: Math.min(90, Math.round(innerWidth / 12)) }, () => ({
+      x: Math.random() * w, y: Math.random() * h, r: (Math.random() * 2 + .8) * devicePixelRatio,
+      v: (Math.random() * .5 + .3) * devicePixelRatio, o: Math.random() * Math.PI * 2 }));
+  };
+  tam(); addEventListener("resize", tam);
+  (function paso() {
+    x.clearRect(0, 0, w, h); x.fillStyle = "rgba(255,248,235,.75)";
+    for (const p of copos) {
+      p.y += p.v; p.o += .01; p.x += Math.sin(p.o) * .4;
+      if (p.y > h) { p.y = -5; p.x = Math.random() * w; }
+      x.beginPath(); x.arc(p.x, p.y, p.r, 0, Math.PI * 2); x.fill();
+    }
+    requestAnimationFrame(paso);
+  })();
+})();
+
+arrancar().catch((e) => { console.error(e); document.body.insertAdjacentHTML("beforeend", "<p style='position:relative;z-index:2;text-align:center'>Algo no ha cargado. Recarga la página ♡</p>"); });
