@@ -67,15 +67,18 @@ function colocar(mapa) {
 const ACEBO = `<svg viewBox="0 0 64 28" aria-hidden="true"><use href="#i-acebo"/></svg>`;
 
 const $ = (s) => document.querySelector(s);
+// Modo ensayo de Carlos: ?ensayo=2026-12-01 hace como si fuera ese día, pide siempre la palabra
+// secreta y no recuerda las casillas abiertas, para ver la experiencia desde cero cada vez.
+const ENSAYO = (() => { const v = new URLSearchParams(location.search).get("ensayo"); return /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null; })();
 let clave = null;      // CryptoKey derivada de la palabra secreta
 let indice = null;     // { llaves: [{sal, envuelta}], dias: [números con contenido] }
 
 /* ---------------- Fecha (hora de España) ---------------- */
 function hoyEnEspaña() {
-  // Solo para probar en local: ?hoy=2026-12-05
+  // Para probar: ?hoy=2026-12-05 en local, o ?ensayo=2026-12-05 en la web
   const local = ["localhost", "127.0.0.1", ""].includes(location.hostname);
-  const forzado = new URLSearchParams(location.search).get("hoy");
-  if (local && forzado) { const [a, m, d] = forzado.split("-").map(Number); return { a, m, d }; }
+  const forzado = ENSAYO || (local && new URLSearchParams(location.search).get("hoy"));
+  if (forzado) { const [a, m, d] = forzado.split("-").map(Number); return { a, m, d }; }
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" })
     .formatToParts(new Date());
   const v = (t) => Number(p.find((x) => x.type === t).value);
@@ -119,18 +122,19 @@ async function descifrar(ruta) {
   return JSON.parse(new TextDecoder().decode(plano));
 }
 async function guardarClave() {
+  if (ENSAYO) return;
   const raw = await crypto.subtle.exportKey("raw", clave);
   localStorage.setItem("adviento-llave", btoa(String.fromCharCode(...new Uint8Array(raw))));
 }
 async function recuperarClave() {
-  const g = localStorage.getItem("adviento-llave");
+  const g = !ENSAYO && localStorage.getItem("adviento-llave");
   if (!g) return null;
   return crypto.subtle.importKey("raw", b64(g), "AES-GCM", true, ["decrypt"]);
 }
 
 /* ---------------- Casillas abiertas (recordadas en el móvil) ---------------- */
-const abiertas = new Set(JSON.parse(localStorage.getItem("adviento-abiertas") || "[]"));
-const marcarAbierta = (n) => { abiertas.add(n); localStorage.setItem("adviento-abiertas", JSON.stringify([...abiertas])); };
+const abiertas = new Set(ENSAYO ? [] : JSON.parse(localStorage.getItem("adviento-abiertas") || "[]"));
+const marcarAbierta = (n) => { abiertas.add(n); if (!ENSAYO) localStorage.setItem("adviento-abiertas", JSON.stringify([...abiertas])); };
 
 /* ---------------- Pantallas ---------------- */
 async function arrancar() {
@@ -163,6 +167,10 @@ $("#form-llave").addEventListener("submit", async (e) => {
 
 function mostrarCalendario() {
   $("#calendario").hidden = false;
+  if (ENSAYO && !$(".aviso-ensayo")) {
+    const [, m, d] = ENSAYO.split("-").map(Number);
+    document.body.insertAdjacentHTML("beforeend", `<div class="aviso-ensayo" role="note">Modo ensayo · ${d} de ${m === 12 ? "diciembre" : "mes " + m} · recarga para empezar de cero</div>`);
+  }
   const hoy = diaDeHoy();
   const h = hoyEnEspaña();
   const estado = $("#estado");

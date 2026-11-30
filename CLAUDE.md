@@ -8,5 +8,5 @@ Web estática en GitHub Pages. Carlos manda el contenido de cada día y Claude l
   `node herramientas/publicar.mjs` (cifra todo en `datos/`), commit y push a main.
 - Palabras secretas: una por línea en `contenido/clave.txt` (ahora dos, ambas válidas). Envuelven una llave interna (`contenido/llave-maestra.txt`, no perderla: sin ella hay que recifrar todo). Tras cambiarlas, ejecutar publicar.
 - Si un día no tiene fotos, la canción va arriba como protagonista.
-- Las casillas se abren según la fecha en hora de España. Probar en local con `?hoy=2026-12-05` (solo funciona en localhost).
+- Las casillas se abren según la fecha en hora de España. Probar en local con `?hoy=2026-12-05`, o en la web con `?ensayo=2026-12-05` (modo ensayo: pide siempre la clave y no recuerda casillas abiertas).
 - Si la casilla del día no tiene contenido, sale un mensaje de espera.

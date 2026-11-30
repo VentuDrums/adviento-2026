@@ -297,3 +297,10 @@ h1 {
 /* Canción como contenido principal del día */
 .carta .musica.principal { margin: 0 0 1.5rem; padding: 1rem; background: var(--verde-osc); border-radius: var(--r-lg); box-shadow: 0 8px 20px rgba(15,58,34,.3); }
 .carta .musica.principal .etiqueta-musica { color: var(--oro-claro); font-size: 1.8rem; }
+
+/* Aviso del modo ensayo (solo lo ve Carlos al probar) */
+.aviso-ensayo {
+  position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 5;
+  padding: .5rem 1rem; border-radius: 999px; background: var(--oro); color: var(--pino);
+  font-size: .85rem; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.4); white-space: nowrap;
+}
