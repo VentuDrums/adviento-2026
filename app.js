@@ -242,6 +242,7 @@ function insertarMusica(url, grande = false) {
   return "";
 }
 
+let observador = null;
 function pintarCarta(n, d) {
   const cuerpo = $("#carta-cuerpo");
   if (!d) {
@@ -265,9 +266,25 @@ function pintarCarta(n, d) {
       ${d.mensaje ? `<div class="mensaje">${parrafos(d.mensaje)}</div>` : ""}
       ${d.recuerdo ? `<div class="recuerdo"><b>Un recuerdo</b>${parrafos(d.recuerdo)}</div>` : ""}
       ${principal ? "" : musica}
-      ${d.firma !== "" ? `<p class="firma">${esc(d.firma || "Carlos ♡")}</p>` : ""}`;
+      ${d.firma !== "" ? `<p class="firma"><span>${esc(d.firma || "Carlos ♡")}</span></p>` : ""}`;
   }
+  // Cada pieza (los párrafos del mensaje, uno a uno) aparece por turnos cuando llega a la pantalla:
+  // las que se ven al abrir salen tras desplegarse la carta; las de más abajo, al deslizar hasta ellas.
+  const piezas = [...cuerpo.children].flatMap((el) => el.classList.contains("mensaje") ? [...el.children] : [el]);
   const dlg = $("#carta");
+  observador?.disconnect();
+  let primeraTanda = true;
+  observador = new IntersectionObserver((entradas) => {
+    let turno = 0;
+    for (const e of entradas.filter((x) => x.isIntersecting).sort((a, b) => piezas.indexOf(a.target) - piezas.indexOf(b.target))) {
+      e.target.style.setProperty("--i", turno++);
+      e.target.style.setProperty("--base", primeraTanda ? "450ms" : "80ms");
+      e.target.classList.add("visible");
+      observador.unobserve(e.target);
+    }
+    primeraTanda = false;
+  }, { root: dlg, threshold: 0.15 });
+  piezas.forEach((el) => { el.classList.add("entra"); observador.observe(el); });
   dlg.showModal();
   dlg.scrollTop = 0;
   $("#cerrar").focus();

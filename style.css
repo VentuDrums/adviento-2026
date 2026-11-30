@@ -253,8 +253,49 @@ h1 {
   background: repeating-linear-gradient(-45deg, var(--rojo) 0 12px, var(--crema) 12px 18px, var(--verde) 18px 30px, var(--crema) 30px 36px);
 }
 .carta::backdrop { background: rgba(5,18,11,.78); backdrop-filter: blur(3px); }
-.carta[open] { animation: aparecer .5s cubic-bezier(.2,.8,.2,1); }
-@keyframes aparecer { from { opacity: 0; transform: translateY(24px) scale(.96); } }
+/* ---- Aparición de la carta: se despliega y su contenido va saliendo poco a poco ---- */
+.carta[open] { animation: desplegar .75s cubic-bezier(.2,.8,.2,1) both; transform-origin: 50% 0; }
+@keyframes desplegar {
+  from { opacity: 0; transform: perspective(1200px) rotateX(-55deg) translateY(-20px) scale(.92); }
+  60%  { opacity: 1; }
+  to   { opacity: 1; transform: none; }
+}
+.carta::backdrop { animation: oscurecer .5s ease both; }
+@keyframes oscurecer { from { opacity: 0; } }
+
+/* Cada pieza (fecha, título, párrafos, recuerdo…) entra por turnos según --i */
+.carta .entra { animation: entrar .7s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--base, 450ms) + var(--i) * 260ms); }
+@keyframes entrar { from { opacity: 0; transform: translateY(14px); } }
+
+/* Hasta que la pieza llega a la pantalla, su animación espera en pausa */
+.carta .entra:not(.visible), .carta .entra:not(.visible) img, .carta .entra:not(.visible)::before { animation-play-state: paused; }
+
+/* La foto se revela como una polaroid */
+.carta .fotos.entra { animation-name: entrar-foto; }
+@keyframes entrar-foto { from { opacity: 0; transform: translateY(18px) scale(.94) rotate(-3deg); } }
+.carta .fotos.entra img { animation: revelar 2.4s ease-out both; animation-delay: calc(var(--base, 450ms) + var(--i) * 260ms); }
+@keyframes revelar {
+  from { filter: brightness(2.2) saturate(0) contrast(.6) blur(6px); }
+  40%  { filter: brightness(1.5) saturate(.3) contrast(.8) blur(2px); }
+  to   { filter: none; }
+}
+
+/* El recuerdo entra deslizándose y su barra verde crece */
+.carta .recuerdo { position: relative; border-left-color: transparent; }
+.carta .recuerdo::before {
+  content: ""; position: absolute; left: -4px; top: 0; bottom: 0; width: 4px; background: var(--verde); transform-origin: top;
+}
+.carta .recuerdo.entra { animation-name: entrar-recuerdo; animation-duration: .9s; }
+@keyframes entrar-recuerdo { from { opacity: 0; transform: translateX(-26px); } }
+.carta .recuerdo.entra::before { animation: crecer .9s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--base, 450ms) + var(--i) * 260ms); }
+@keyframes crecer { from { transform: scaleY(0); } }
+
+/* La firma se escribe de izquierda a derecha */
+.carta .firma span { display: inline-block; }
+.carta .firma.entra { animation-name: none; }
+.carta .firma.entra span { animation: escribir 1.4s ease-in-out both; animation-delay: calc(var(--base, 450ms) + var(--i) * 260ms); }
+.carta .firma.entra:not(.visible) span { animation-play-state: paused; }
+@keyframes escribir { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .cerrar {
   position: sticky; top: 22px; float: right; margin: 10px 12px 0 0; z-index: 2; width: 44px; height: 44px; border-radius: 50%;
   border: 0; background: var(--verde); color: var(--crema); font-size: 1.6rem; line-height: 1; cursor: pointer;
@@ -290,7 +331,8 @@ h1 {
 .carta .espera p { font-size: 1.15rem; line-height: 1.6; }
 
 @media (prefers-reduced-motion: reduce) {
-  .guirnalda .bombilla, .casilla.hoy .puerta, .carta[open] { animation: none; }
+  .guirnalda .bombilla, .casilla.hoy .puerta, .carta[open], .carta::backdrop,
+  .carta .entra, .carta .entra img, .carta .entra::before, .carta .entra span { animation: none !important; }
   .casilla .puerta { transition: none; }
 }
 
