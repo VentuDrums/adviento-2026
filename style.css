@@ -115,17 +115,15 @@ h1 {
 .calendario { position: relative; z-index: 1; }
 .contenedor { max-width: 1040px; margin: 0 auto; padding: .5rem 1rem 2.5rem; }
 .cabecera { text-align: center; margin-bottom: 2rem; }
-.rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
-@media (min-width: 640px) { .rejilla { grid-template-columns: repeat(4, 1fr); gap: 1rem; } }
-@media (min-width: 900px) { .rejilla { grid-template-columns: repeat(6, 1fr); gap: 1.25rem; } }
+.rejilla { display: grid; gap: .5rem; width: 100%; }
+@media (min-width: 600px) { .rejilla { gap: .875rem; } }
+@media (min-width: 900px) { .rejilla { gap: 1rem; } }
 
 /* --- Casilla (botón) --- */
 .casilla {
-  position: relative; aspect-ratio: 1 / 1.08; perspective: 900px; border: 0; padding: 0; background: none;
+  position: relative; perspective: 900px; border: 0; padding: 0; background: none; min-width: 0; min-height: 0;
   cursor: pointer; font: inherit; color: inherit; border-radius: var(--r-md);
 }
-.casilla.navidad { grid-column: 1 / -1; aspect-ratio: auto; height: 160px; }
-@media (min-width: 900px) { .casilla.navidad { height: 190px; } }
 .casilla:focus-visible { outline: 3px solid var(--oro-claro); outline-offset: 4px; }
 
 /* Hueco que aparece al abrir */
@@ -144,6 +142,7 @@ h1 {
   background-color: var(--papel);
   box-shadow: 0 8px 18px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.12), inset 0 -10px 20px rgba(0,0,0,.15);
   overflow: hidden; backface-visibility: hidden;
+  container-type: size;
 }
 /* Papeles */
 .casilla .puerta.papel-rojo {
@@ -175,43 +174,56 @@ h1 {
   background-image: repeating-linear-gradient(-45deg, var(--rojo) 0 9px, transparent 9px 22px);
 }
 
-/* Cintas en cruz */
-.puerta .cinta-v, .puerta .cinta-h { position: absolute; background: linear-gradient(90deg, var(--cinta-osc), var(--cinta-luz) 50%, var(--cinta-osc)); }
-.puerta .cinta-v { top: 0; bottom: 0; left: 50%; width: 12%; min-width: 10px; transform: translateX(-50%); }
-.puerta .cinta-h { left: 0; right: 0; top: 34%; height: 11%; min-height: 10px; transform: translateY(-50%);
+/* Cintas en cruz (su grosor depende del lado corto del regalo) */
+.puerta .cinta-v, .puerta .cinta-h { position: absolute; }
+.puerta .cinta-v { top: 0; bottom: 0; left: 50%; width: 13cqmin; transform: translateX(-50%);
+  background: linear-gradient(90deg, var(--cinta-osc), var(--cinta-luz) 50%, var(--cinta-osc)); }
+.puerta .cinta-h { left: 0; right: 0; top: 36%; height: 12cqmin; transform: translateY(-50%);
   background: linear-gradient(180deg, var(--cinta-osc), var(--cinta-luz) 50%, var(--cinta-osc)); }
 
 /* Lazo */
-.puerta .lazo { position: absolute; left: 50%; top: 34%; width: 52%; transform: translate(-50%, -62%); color: var(--cinta);
+.puerta .lazo { position: absolute; left: 50%; top: 36%; width: 58cqmin; transform: translate(-50%, -62%); color: var(--cinta);
   filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
-.puerta .lazo .luz { fill: var(--cinta-luz); }
-.puerta .lazo .sombra { fill: var(--cinta-osc); }
 
 /* Etiqueta con el número */
 .puerta .etiqueta {
-  position: absolute; left: 50%; bottom: 10%; transform: translateX(-50%) rotate(-4deg);
-  min-width: 48%; padding: .3em .55em .25em; border-radius: 4px 4px 4px 4px;
+  position: absolute; left: 50%; top: 68%; transform: translate(-50%, -50%) rotate(-4deg);
+  min-width: 46cqmin; padding: .28em .5em .22em; border-radius: 4px;
   background: var(--crema); color: var(--rojo-osc);
-  font-weight: 800; font-size: clamp(1.35rem, 5.4vw, 2rem); line-height: 1; text-align: center;
+  font-weight: 800; font-size: clamp(.95rem, 24cqmin, 2.2rem); line-height: 1; text-align: center;
   box-shadow: 0 3px 6px rgba(0,0,0,.35); border: 2px dashed rgba(167,122,28,.55);
 }
+.casilla.alto .etiqueta { top: 66%; }
+.casilla.ancho .etiqueta { left: 75%; top: 68%; }
+.casilla.ancho:nth-child(odd) .etiqueta { left: 25%; transform: translate(-50%, -50%) rotate(3deg); }
 .casilla .papel-baston .etiqueta { color: var(--verde-osc); }
-.casilla.navidad .etiqueta { bottom: 50%; transform: translate(-50%, 50%) rotate(-2deg); min-width: 0; padding: .35em 1em .3em; font-size: 1.9rem; }
-.casilla.navidad .etiqueta small { display: block; font-family: var(--mano); font-weight: 700; font-size: 1.35rem; color: var(--verde); margin-top: .1em; }
-.casilla.navidad .lazo { width: 110px; top: 34%; }
-.casilla.navidad .cinta-h { top: 50%; }
-.casilla.navidad .lazo { top: 50%; left: 50%; transform: translate(-50%, -125%); }
-.casilla.navidad .cinta-v { width: 34px; }
+
+/* El 25: regalo grande del centro */
+.casilla.navidad .puerta {
+  background-image:
+    radial-gradient(rgba(246,220,140,.9) 1.5px, transparent 2px),
+    repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 6px, transparent 6px 16px);
+  background-size: 18px 18px, auto;
+  box-shadow: 0 12px 28px rgba(0,0,0,.5), 0 0 0 3px var(--oro), inset 0 -14px 28px rgba(0,0,0,.2);
+}
+.casilla.navidad .cinta-h { top: 40%; height: 10cqmin; }
+.casilla.navidad .cinta-v { width: 11cqmin; }
+.casilla.navidad .lazo { top: 40%; width: 50cqmin; }
+.casilla.navidad .etiqueta { top: 72%; min-width: 0; padding: .3em .7em .25em; font-size: clamp(1.4rem, 15cqmin, 2.8rem); }
+.casilla.navidad .etiqueta small { display: block; font-family: var(--mano); font-weight: 700; font-size: .55em; color: var(--verde); margin-top: .1em; }
+.casilla.navidad .hueco { font-size: 4rem; }
 
 /* --- Estados --- */
 .casilla.cerrada { cursor: default; }
 .casilla.cerrada .puerta { filter: saturate(.7) brightness(.72); }
 .casilla .candado {
-  position: absolute; top: 8px; right: 8px; z-index: 2; width: 26px; height: 26px; border-radius: 50%;
+  position: absolute; top: clamp(4px, 5cqmin, 10px); right: clamp(4px, 5cqmin, 10px); z-index: 2;
+  width: clamp(16px, 19cqmin, 28px); height: clamp(16px, 19cqmin, 28px); border-radius: 50%;
   display: grid; place-items: center; background: rgba(11,34,22,.85); color: var(--oro-claro);
   box-shadow: 0 0 0 1.5px rgba(246,220,140,.5);
 }
-.casilla .candado svg { width: 13px; height: 13px; }
+.casilla .candado svg { width: 50%; height: 50%; }
+.casilla.navidad .candado { width: 30px; height: 30px; }
 .casilla.abierta .candado { display: none; }
 
 .casilla .insignia-hoy {

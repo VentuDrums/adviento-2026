@@ -2,11 +2,68 @@
 
 const AÑO = 2026;
 const ULTIMO_DIA = 25;
-// Orden "desordenado" de las casillas, como en un calendario de verdad. El 25 va al final, grande.
-const ORDEN = [7, 18, 3, 12, 22, 1, 15, 9, 20, 5, 13, 24, 2, 17, 10, 21, 6, 14, 19, 4, 11, 23, 8, 16, 25];
+// Orden "desordenado" de los días 1–24, como en un calendario de verdad (el 25 va siempre en el centro).
+const ORDEN = [7, 18, 3, 12, 22, 1, 15, 9, 20, 5, 13, 24, 2, 17, 10, 21, 6, 14, 19, 4, 11, 23, 8, 16];
 const MESES_DIA = (d) => `${d} de diciembre`;
-// 5 papeles: al ir en filas de 3, 4 o 6, nunca quedan dos iguales juntos en horizontal
 const PAPELES = ["papel-rojo", "papel-verde", "papel-oro", "papel-tartan", "papel-baston"];
+
+// Mosaico de regalos. Cada letra es un regalo (si se repite, ocupa varias celdas); X es el 25.
+const MAPAS = {
+  grande: [ // 6 columnas
+    "aabcdw",
+    "efbghi",
+    "ejXXki",
+    "lmXXkn",
+    "loppqr",
+    "sxtuqv",
+  ],
+  pequeño: [ // 4 columnas (móvil)
+    "aabc",
+    "debf",
+    "dggh",
+    "ijkh",
+    "iXXl",
+    "mXXl",
+    "mnoo",
+    "pqrs",
+    "ptru",
+    "vywu",
+  ],
+};
+const anchoGrande = matchMedia("(min-width: 600px)");
+anchoGrande.addEventListener("change", () => { if (!$("#calendario").hidden) mostrarCalendario(); });
+
+// Convierte un mapa en piezas con posición, tamaño, día y papel.
+function colocar(mapa) {
+  const filas = mapa.length, cols = mapa[0].length;
+  const piezas = new Map();
+  mapa.forEach((fila, f) => [...fila].forEach((letra, c) => {
+    const p = piezas.get(letra);
+    if (!p) piezas.set(letra, { letra, f, c, f2: f, c2: c });
+    else { p.f2 = Math.max(p.f2, f); p.c2 = Math.max(p.c2, c); }
+  }));
+  const lista = [...piezas.values()];
+  let i = 0;
+  for (const p of lista) {
+    p.ancho = p.c2 - p.c + 1; p.alto = p.f2 - p.f + 1;
+    p.dia = p.letra === "X" ? ULTIMO_DIA : ORDEN[i++];
+  }
+  // Distancia entre dos regalos, contando huecos entre sus bordes (0 = se tocan, también en diagonal)
+  const dist = (a, b) => Math.max(Math.max(a.f, b.f) - Math.min(a.f2, b.f2) - 1, Math.max(a.c, b.c) - Math.min(a.c2, b.c2) - 1, 0);
+  // Elige papeles: nunca igual que un vecino (ni en diagonal) y, si se puede, tampoco cerca.
+  const navidad = lista.find((p) => p.letra === "X");
+  navidad.papel = "papel-rojo";
+  const usados = Object.fromEntries(PAPELES.map((x) => [x, 0]));
+  usados["papel-rojo"]++;
+  for (const p of lista) {
+    if (p.papel) continue;
+    const otros = lista.filter((o) => o.papel && o !== p);
+    const puntos = (papel) => otros.reduce((s, o) => s + (o.papel !== papel ? 0 : dist(p, o) === 0 ? 1000 : dist(p, o) === 1 ? 10 : 0), 0) + usados[papel];
+    p.papel = PAPELES.reduce((mejor, x) => (puntos(x) < puntos(mejor) ? x : mejor));
+    usados[p.papel]++;
+  }
+  return { piezas: lista, cols, filas };
+}
 const ACEBO = `<svg viewBox="0 0 64 28" aria-hidden="true"><use href="#i-acebo"/></svg>`;
 
 const $ = (s) => document.querySelector(s);
@@ -107,9 +164,16 @@ function mostrarCalendario() {
 
   const rejilla = $("#rejilla");
   rejilla.innerHTML = "";
-  for (const n of ORDEN) {
+  const { piezas, cols, filas } = colocar(MAPAS[anchoGrande.matches ? "grande" : "pequeño"]);
+  rejilla.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  rejilla.style.gridTemplateRows = `repeat(${filas}, 1fr)`;
+  rejilla.style.aspectRatio = `${cols} / ${filas}`;
+  for (const pieza of piezas) {
+    const n = pieza.dia;
     const b = document.createElement("button");
-    b.className = "casilla";
+    b.style.gridArea = `${pieza.f + 1} / ${pieza.c + 1} / span ${pieza.alto} / span ${pieza.ancho}`;
+    b.classList.add(pieza.ancho > pieza.alto ? "ancho" : pieza.alto > pieza.ancho ? "alto" : "cuadrado");
+    b.classList.add("casilla");
     b.dataset.dia = n;
     const puede = diaAbrible(n);
     if (n === ULTIMO_DIA) b.classList.add("navidad");
@@ -117,15 +181,15 @@ function mostrarCalendario() {
     if (n === hoy && !abiertas.has(n)) b.classList.add("hoy");
     if (puede && abiertas.has(n)) b.classList.add("abierta");
     b.setAttribute("aria-label", puede ? `Abrir el ${MESES_DIA(n)}${n === hoy ? " (hoy)" : ""}` : `${MESES_DIA(n)}, todavía cerrada`);
-    const papel = n === ULTIMO_DIA ? "papel-rojo" : PAPELES[ORDEN.indexOf(n) % PAPELES.length];
+    const papel = pieza.papel;
     b.innerHTML = `
       <span class="hueco" aria-hidden="true">${n === ULTIMO_DIA ? "🎄" : "✨"}</span>
       <span class="puerta ${papel}" aria-hidden="true">
         <span class="cinta-v"></span><span class="cinta-h"></span>
         <svg class="lazo" viewBox="0 0 100 60"><use href="#i-lazo"/></svg>
         <span class="etiqueta">${n === ULTIMO_DIA ? `25<small>Navidad</small>` : n}</span>
+        ${puede ? "" : `<span class="candado"><svg><use href="#i-candado"/></svg></span>`}
       </span>
-      ${puede ? "" : `<span class="candado" aria-hidden="true"><svg><use href="#i-candado"/></svg></span>`}
       ${n === hoy && !abiertas.has(n) ? `<span class="insignia-hoy" aria-hidden="true">Hoy</span>` : ""}`;
     b.addEventListener("click", () => abrirCasilla(n, b));
     rejilla.appendChild(b);
