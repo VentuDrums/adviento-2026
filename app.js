@@ -5,6 +5,9 @@ const ULTIMO_DIA = 25;
 // Orden "desordenado" de las casillas, como en un calendario de verdad. El 25 va al final, grande.
 const ORDEN = [7, 18, 3, 12, 22, 1, 15, 9, 20, 5, 13, 24, 2, 17, 10, 21, 6, 14, 19, 4, 11, 23, 8, 16, 25];
 const MESES_DIA = (d) => `${d} de diciembre`;
+// 5 papeles: al ir en filas de 3, 4 o 6, nunca quedan dos iguales juntos en horizontal
+const PAPELES = ["papel-rojo", "papel-verde", "papel-oro", "papel-tartan", "papel-baston"];
+const ACEBO = `<svg viewBox="0 0 64 28" aria-hidden="true"><use href="#i-acebo"/></svg>`;
 
 const $ = (s) => document.querySelector(s);
 let clave = null;      // CryptoKey derivada de la palabra secreta
@@ -113,10 +116,17 @@ function mostrarCalendario() {
     if (!puede) b.classList.add("cerrada");
     if (n === hoy && !abiertas.has(n)) b.classList.add("hoy");
     if (puede && abiertas.has(n)) b.classList.add("abierta");
-    b.setAttribute("aria-label", puede ? `Abrir el ${MESES_DIA(n)}` : `${MESES_DIA(n)}, todavía cerrada`);
+    b.setAttribute("aria-label", puede ? `Abrir el ${MESES_DIA(n)}${n === hoy ? " (hoy)" : ""}` : `${MESES_DIA(n)}, todavía cerrada`);
+    const papel = n === ULTIMO_DIA ? "papel-rojo" : PAPELES[ORDEN.indexOf(n) % PAPELES.length];
     b.innerHTML = `
-      <span class="hueco">${n === ULTIMO_DIA ? "🎄" : "✨"}</span>
-      <span class="puerta"><span class="numero">${n === ULTIMO_DIA ? `25<small>Navidad</small>` : n}</span></span>`;
+      <span class="hueco" aria-hidden="true">${n === ULTIMO_DIA ? "🎄" : "✨"}</span>
+      <span class="puerta ${papel}" aria-hidden="true">
+        <span class="cinta-v"></span><span class="cinta-h"></span>
+        <svg class="lazo" viewBox="0 0 100 60"><use href="#i-lazo"/></svg>
+        <span class="etiqueta">${n === ULTIMO_DIA ? `25<small>Navidad</small>` : n}</span>
+      </span>
+      ${puede ? "" : `<span class="candado" aria-hidden="true"><svg><use href="#i-candado"/></svg></span>`}
+      ${n === hoy && !abiertas.has(n) ? `<span class="insignia-hoy" aria-hidden="true">Hoy</span>` : ""}`;
     b.addEventListener("click", () => abrirCasilla(n, b));
     rejilla.appendChild(b);
   }
@@ -157,26 +167,46 @@ function pintarCarta(n, d) {
   if (!d) {
     cuerpo.innerHTML = `
       <div class="espera">
-        <div class="grande">🎁</div>
+        <svg class="grande" aria-hidden="true"><use href="#i-regalo"/></svg>
         <p class="fecha">${MESES_DIA(n)}</p>
-        <h2>Tu sorpresa de hoy se está envolviendo…</h2>
+        <h2 id="carta-titulo">Tu sorpresa de hoy se está envolviendo…</h2>
         <p>Vuelve en un ratito ✨</p>
       </div>`;
   } else {
     const fotos = (d.fotos || []).map((f) => `<figure><img src="${f}" alt=""></figure>`).join("");
     cuerpo.innerHTML = `
-      <p class="fecha">${MESES_DIA(n)}</p>
-      <h2>${esc(d.titulo || (n === ULTIMO_DIA ? "¡Feliz Navidad!" : "Para ti"))}</h2>
+      <p class="fecha">${ACEBO}${MESES_DIA(n)}</p>
+      <h2 id="carta-titulo">${esc(d.titulo || (n === ULTIMO_DIA ? "¡Feliz Navidad!" : "Para ti"))}</h2>
       ${fotos ? `<div class="fotos ${d.fotos.length > 1 ? "varias" : ""}">${fotos}</div>` : ""}
       ${d.mensaje ? `<div class="mensaje">${parrafos(d.mensaje)}</div>` : ""}
       ${d.recuerdo ? `<div class="recuerdo"><b>Un recuerdo</b>${parrafos(d.recuerdo)}</div>` : ""}
-      ${d.cancion ? `<div class="musica"><p class="etiqueta">♫ ${esc(d.cancion_texto || "Nuestra canción de hoy")}</p>${insertarMusica(d.cancion)}</div>` : ""}
+      ${d.cancion ? `<div class="musica"><p class="etiqueta-musica">♫ ${esc(d.cancion_texto || "Nuestra canción de hoy")}</p>${insertarMusica(d.cancion)}</div>` : ""}
       ${d.firma !== "" ? `<p class="firma">${esc(d.firma || "Carlos ♡")}</p>` : ""}`;
   }
   const dlg = $("#carta");
   dlg.showModal();
   dlg.scrollTop = 0;
+  $("#cerrar").focus();
 }
+
+/* ---------------- Guirnalda de luces ---------------- */
+function pintarGuirnaldas() {
+  for (const svg of document.querySelectorAll("[data-guirnalda]")) {
+    const ancho = Math.max(320, innerWidth), paso = 46, colores = ["b-rojo", "b-verde", "b-oro"];
+    let cable = `M0 6`, bombillas = "";
+    for (let x = 0, i = 0; x <= ancho + paso; x += paso, i++) {
+      cable += ` Q${x + paso / 2} 30 ${x + paso} 6`;
+      const bx = x + paso / 2, by = 18;
+      bombillas += `<rect class="casquillo" x="${bx - 3}" y="${by - 2}" width="6" height="6" rx="1"/>
+        <ellipse class="bombilla ${colores[i % 3]}" style="animation-delay:${-(i * 0.37) % 2.8}s" cx="${bx}" cy="${by + 12}" rx="6" ry="9"/>`;
+    }
+    svg.setAttribute("viewBox", `0 0 ${ancho} 56`);
+    svg.setAttribute("preserveAspectRatio", "xMidYMin slice");
+    svg.innerHTML = `<path class="cable" d="${cable}"/>${bombillas}`;
+  }
+}
+pintarGuirnaldas();
+addEventListener("resize", pintarGuirnaldas);
 $("#cerrar").addEventListener("click", () => $("#carta").close());
 $("#carta").addEventListener("close", () => { $("#carta-cuerpo").innerHTML = ""; mostrarCalendario(); });
 $("#carta").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });

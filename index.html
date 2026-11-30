@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#4a0f1b">
+<meta name="theme-color" content="#0b2216">
 <title>Para Sandra · Adviento</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,34 +15,74 @@
 <body>
 <canvas id="nieve" aria-hidden="true"></canvas>
 
+<!-- Dibujos reutilizables -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-lazo" viewBox="0 0 100 60">
+      <path fill="var(--cinta-osc)" d="M46 30 L30 58 L40 55 L46 60 L52 34Z"/>
+      <path fill="var(--cinta-osc)" d="M54 30 L70 58 L60 55 L54 60 L48 34Z"/>
+      <path fill="currentColor" d="M50 30 C34 4, 6 2, 6 20 C6 38, 34 38, 50 30Z"/>
+      <path fill="currentColor" d="M50 30 C66 4, 94 2, 94 20 C94 38, 66 38, 50 30Z"/>
+      <path fill="var(--cinta-luz)" d="M46 28 C34 12, 16 10, 14 20 C24 14, 36 18, 46 28Z" opacity=".7"/>
+      <path fill="var(--cinta-luz)" d="M54 28 C66 12, 84 10, 86 20 C76 14, 64 18, 54 28Z" opacity=".7"/>
+      <ellipse fill="var(--cinta-osc)" cx="50" cy="30" rx="9" ry="8"/>
+      <ellipse fill="currentColor" cx="50" cy="29" rx="7" ry="6"/>
+    </symbol>
+    <symbol id="i-acebo" viewBox="0 0 64 28">
+      <path fill="#1f6b3f" d="M30 16 C24 6, 12 4, 2 8 C6 10, 6 14, 3 16 C8 16, 10 20, 9 23 C14 20, 22 22, 30 16Z"/>
+      <path fill="#2f8a52" d="M34 16 C40 6, 52 4, 62 8 C58 10, 58 14, 61 16 C56 16, 54 20, 55 23 C50 20, 42 22, 34 16Z"/>
+      <circle cx="28" cy="17" r="4.2" fill="#b3141f"/><circle cx="36" cy="17" r="4.2" fill="#d8323b"/><circle cx="32" cy="12" r="4.2" fill="#b3141f"/>
+      <circle cx="30.5" cy="10.8" r="1.2" fill="#fff" opacity=".6"/>
+    </symbol>
+    <symbol id="i-candado" viewBox="0 0 16 16">
+      <rect x="2.5" y="7" width="11" height="8" rx="1.5" fill="currentColor"/>
+      <path d="M5 7 V5 a3 3 0 0 1 6 0 V7" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    </symbol>
+    <symbol id="i-regalo" viewBox="0 0 72 72">
+      <rect x="8" y="28" width="56" height="38" rx="4" fill="#b3141f"/>
+      <rect x="4" y="20" width="64" height="12" rx="3" fill="#d8323b"/>
+      <rect x="31" y="20" width="10" height="46" fill="#d8a93b"/>
+      <path d="M36 20 C28 4, 12 6, 16 16 C18 20, 28 20, 36 20Z M36 20 C44 4, 60 6, 56 16 C54 20, 44 20, 36 20Z" fill="#1f6b3f"/>
+    </symbol>
+  </defs>
+</svg>
+
 <!-- Entrada con llave -->
 <section id="llave" class="llave" hidden>
-  <div class="tarjeta">
-    <div class="lazo" aria-hidden="true">🎀</div>
-    <p class="mano">Para Sandra</p>
-    <h1>Un regalo cada día</h1>
-    <p class="sub">Este calendario está cerrado con llave.<br>Escribe la palabra secreta para entrar.</p>
-    <form id="form-llave" autocomplete="off">
-      <input id="clave" type="password" placeholder="Palabra secreta" aria-label="Palabra secreta" required>
-      <button type="submit">Abrir</button>
-    </form>
-    <p id="error-llave" class="error" role="alert"></p>
+  <svg class="guirnalda" data-guirnalda aria-hidden="true"></svg>
+  <div class="centro">
+    <div class="tarjeta">
+      <svg class="regalo-icono" aria-hidden="true"><use href="#i-regalo"/></svg>
+      <p class="mano">Para Sandra</p>
+      <h1>Un regalo cada día</h1>
+      <p class="sub">Este calendario está cerrado con llave. Escribe la palabra secreta para entrar.</p>
+      <form id="form-llave" autocomplete="off">
+        <label for="clave">Palabra secreta</label>
+        <input id="clave" type="password" placeholder="Palabra secreta" required>
+        <button type="submit">Abrir</button>
+      </form>
+      <p id="error-llave" class="error" role="alert"></p>
+    </div>
   </div>
 </section>
 
 <!-- Calendario -->
 <main id="calendario" class="calendario" hidden>
-  <header class="cabecera">
-    <p class="mano">Para Sandra</p>
-    <h1>Calendario de Adviento</h1>
-    <p id="estado" class="sub"></p>
-  </header>
-  <div id="rejilla" class="rejilla"></div>
-  <footer class="pie">Hecho con cariño, una casilla cada día ✦</footer>
+  <svg class="guirnalda" data-guirnalda aria-hidden="true"></svg>
+  <div class="contenedor">
+    <header class="cabecera">
+      <p class="mano">Para Sandra</p>
+      <h1>Calendario de Adviento</h1>
+      <svg class="acebo" aria-hidden="true"><use href="#i-acebo"/></svg>
+      <p id="estado" class="estado" role="status"></p>
+    </header>
+    <div id="rejilla" class="rejilla"></div>
+    <footer class="pie">Hecho con cariño, una casilla cada día ✦</footer>
+  </div>
 </main>
 
 <!-- Contenido de la casilla -->
-<dialog id="carta" class="carta">
+<dialog id="carta" class="carta" aria-labelledby="carta-titulo">
   <button class="cerrar" id="cerrar" aria-label="Cerrar">×</button>
   <div id="carta-cuerpo"></div>
 </dialog>
