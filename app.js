@@ -234,11 +234,26 @@ async function abrirCasilla(n, boton) {
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const parrafos = (t) => esc(t).split(/\n\s*\n/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 
-function insertarMusica(url, grande = false) {
+// Convierte "1:23", "83", "1m23s" o "83s" en segundos
+function aSegundos(t) {
+  if (t == null || t === "") return 0;
+  const s = String(t).trim();
+  if (/^\d+:\d{1,2}$/.test(s)) { const [m, x] = s.split(":").map(Number); return m * 60 + x; }
+  const m = s.match(/^(?:(\d+)m)?(?:(\d+)s?)?$/);
+  return m ? Number(m[1] || 0) * 60 + Number(m[2] || 0) : 0;
+}
+
+// inicio: segundo en el que empieza (solo YouTube). Si hay inicio, suena sola al abrir la carta.
+function insertarMusica(url, grande = false, inicio = 0) {
   const sp = url.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/);
   if (sp) return `<iframe src="https://open.spotify.com/embed/${sp[1]}/${sp[2]}?theme=0" height="${sp[1] === "track" && !grande ? 152 : 352}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
   const yt = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([\w-]{11})/);
-  if (yt) return `<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" style="aspect-ratio:16/9;height:auto" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
+  if (yt) {
+    // También vale un enlace de YouTube copiado con "Empezar en…" (?t=83)
+    const desde = inicio || aSegundos(new URL(url, location.href).searchParams.get("t"));
+    const params = new URLSearchParams({ rel: "0", playsinline: "1", ...(desde ? { start: desde, autoplay: "1" } : {}) });
+    return `<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}?${params}" style="aspect-ratio:16/9;height:auto" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  }
   return "";
 }
 
@@ -256,7 +271,7 @@ function pintarCarta(n, d) {
   } else {
     // Sin fotos, la canción pasa a ser lo principal y va arriba, en grande
     const principal = !(d.fotos || []).length && d.cancion;
-    const musica = d.cancion ? `<div class="musica${principal ? " principal" : ""}"><p class="etiqueta-musica">♫ ${esc(d.cancion_texto || "Nuestra canción de hoy")}</p>${insertarMusica(d.cancion, principal)}</div>` : "";
+    const musica = d.cancion ? `<div class="musica${principal ? " principal" : ""}"><p class="etiqueta-musica">♫ ${esc(d.cancion_texto || "Nuestra canción de hoy")}</p>${insertarMusica(d.cancion, principal, aSegundos(d.cancion_inicio))}</div>` : "";
     const fotos = (d.fotos || []).map((f) => `<figure><img src="${f}" alt=""></figure>`).join("");
     cuerpo.innerHTML = `
       <p class="fecha">${ACEBO}${MESES_DIA(n)}</p>
