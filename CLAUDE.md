@@ -7,6 +7,7 @@ Web estática en GitHub Pages. Carlos manda el contenido de cada día y Claude l
   (claves "1".."25": titulo, mensaje, recuerdo, cancion, cancion_texto, fotos[], firma), luego
   `node herramientas/publicar.mjs` (cifra todo en `datos/`), commit y push a main.
 - Palabras secretas: una por línea en `contenido/clave.txt` (ahora dos, ambas válidas). Envuelven una llave interna (`contenido/llave-maestra.txt`, no perderla: sin ella hay que recifrar todo). Tras cambiarlas, ejecutar publicar.
+- Vale "rasca y gana": campo `vale: { por, letra }`; se rasca con el dedo, sale confeti y se recuerda como descubierto.
 - Si un día no tiene fotos, la canción va arriba como protagonista. Con YouTube y un minuto de inicio (`cancion_inicio`: "0:45", o `?t=45` en el enlace) suena sola al abrir desde ese punto; Spotify no permite elegir el inicio.
 - Las casillas se abren según la fecha en hora de España. Probar en local con `?hoy=2026-12-05`, o en la web con `?ensayo=2026-12-05` (modo ensayo: pide siempre la clave y no recuerda casillas abiertas).
 - Si la casilla del día no tiene contenido, sale un mensaje de espera.

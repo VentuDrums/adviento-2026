@@ -279,6 +279,7 @@ function pintarCarta(n, d) {
       ${principal ? musica : ""}
       ${fotos ? `<div class="fotos ${d.fotos.length > 1 ? "varias" : ""}">${fotos}</div>` : ""}
       ${d.mensaje ? `<div class="mensaje">${parrafos(d.mensaje)}</div>` : ""}
+      ${d.vale ? pintarVale(n, d.vale) : ""}
       ${d.recuerdo ? `<div class="recuerdo"><b>Un recuerdo</b>${parrafos(d.recuerdo)}</div>` : ""}
       ${principal ? "" : musica}
       ${d.firma !== "" ? `<p class="firma"><span>${esc(d.firma || "Carlos ♡")}</span></p>` : ""}`;
@@ -303,6 +304,103 @@ function pintarCarta(n, d) {
   dlg.showModal();
   dlg.scrollTop = 0;
   $("#cerrar").focus();
+  const vale = cuerpo.querySelector(".vale");
+  if (vale) requestAnimationFrame(() => iniciarRasca(vale));
+}
+
+/* ---------------- Vale con "rasca y gana" ---------------- */
+const claveRascado = (n) => `adviento-rascado-${n}`;
+function pintarVale(n, v) {
+  const rascado = !ENSAYO && localStorage.getItem(claveRascado(n));
+  return `
+    <div class="vale${rascado ? " descubierto" : ""}" data-dia="${n}">
+      <div class="vale-papel">
+        <p class="vale-etiqueta">Vale por</p>
+        <p class="vale-por">${esc(v.por)}</p>
+        ${v.letra ? `<p class="vale-letra">${esc(v.letra)}</p>` : ""}
+        <span class="vale-sello" aria-hidden="true">♡</span>
+      </div>
+      ${rascado ? "" : `<canvas class="vale-rasca" aria-hidden="true"></canvas>`}
+    </div>
+    ${rascado ? "" : `<button type="button" class="vale-sin-rascar">¿No puedes rascar? Toca aquí para descubrirlo</button>`}`;
+}
+
+function iniciarRasca(vale) {
+  const lienzo = vale.querySelector(".vale-rasca");
+  if (!lienzo) return;
+  const n = vale.dataset.dia;
+  const ppp = devicePixelRatio || 1;
+  const ancho = vale.offsetWidth, alto = vale.offsetHeight;
+  lienzo.width = ancho * ppp; lienzo.height = alto * ppp;
+  const x = lienzo.getContext("2d", { willReadFrequently: true });
+  x.scale(ppp, ppp);
+
+  // Capa dorada con brillos y el texto "Rasca aquí"
+  const g = x.createLinearGradient(0, 0, ancho, alto);
+  g.addColorStop(0, "#b8862a"); g.addColorStop(.3, "#f6dc8c"); g.addColorStop(.55, "#d8a93b"); g.addColorStop(.8, "#f3d27a"); g.addColorStop(1, "#a77a1c");
+  x.fillStyle = g; x.fillRect(0, 0, ancho, alto);
+  x.fillStyle = "rgba(255,255,255,.55)";
+  for (let i = 0; i < 70; i++) { x.beginPath(); x.arc(Math.random() * ancho, Math.random() * alto, Math.random() * 1.8 + .4, 0, Math.PI * 2); x.fill(); }
+  x.strokeStyle = "rgba(90,55,10,.10)"; x.lineWidth = 5;
+  for (let i = -alto; i < ancho; i += 14) { x.beginPath(); x.moveTo(i, alto); x.lineTo(i + alto * .6, 0); x.stroke(); }
+  x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#5a3a0a";
+  x.font = `700 ${Math.min(34, ancho / 9)}px Caveat, cursive`;
+  x.fillText("✨ Rasca aquí ✨", ancho / 2, alto / 2 - 8);
+  x.font = `600 ${Math.min(15, ancho / 22)}px Fraunces, Georgia, serif`;
+  x.fillText("con el dedo", ancho / 2, alto / 2 + 22);
+
+  // Rascar: cada trazo borra la capa
+  x.globalCompositeOperation = "destination-out";
+  x.strokeStyle = x.fillStyle = "#000"; // opaco: cada pasada borra del todo
+  x.lineCap = "round"; x.lineJoin = "round"; x.lineWidth = 44;
+  let rascando = false, ultimo = null, trazos = 0, terminado = false;
+  const punto = (e) => { const r = lienzo.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const rascar = (p) => {
+    x.beginPath();
+    if (ultimo) { x.moveTo(ultimo.x, ultimo.y); x.lineTo(p.x, p.y); x.stroke(); }
+    else { x.arc(p.x, p.y, 22, 0, Math.PI * 2); x.fill(); }
+    ultimo = p;
+    if (++trazos % 8 === 0 && porcentajeRascado() > .5) descubrir();
+  };
+  const porcentajeRascado = () => {
+    const datos = x.getImageData(0, 0, lienzo.width, lienzo.height).data;
+    let vacios = 0, total = 0;
+    for (let i = 3; i < datos.length; i += 4 * 16) { total++; if (datos[i] === 0) vacios++; }
+    return vacios / total;
+  };
+  const descubrir = () => {
+    if (terminado) return; terminado = true;
+    if (!ENSAYO) localStorage.setItem(claveRascado(n), "1");
+    getSelection()?.removeAllRanges();
+    lienzo.classList.add("fuera");
+    vale.classList.add("descubierto");
+    vale.parentElement.querySelector(".vale-sin-rascar")?.remove();
+    confeti(vale);
+    setTimeout(() => lienzo.remove(), 800);
+  };
+  lienzo.addEventListener("pointerdown", (e) => { e.preventDefault(); rascando = true; ultimo = null; lienzo.setPointerCapture(e.pointerId); rascar(punto(e)); });
+  lienzo.addEventListener("pointermove", (e) => { if (rascando) rascar(punto(e)); });
+  const parar = () => { rascando = false; ultimo = null; };
+  lienzo.addEventListener("pointerup", parar);
+  lienzo.addEventListener("pointercancel", parar);
+  vale.parentElement.querySelector(".vale-sin-rascar")?.addEventListener("click", descubrir);
+}
+
+function confeti(desde) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const r = desde.getBoundingClientRect();
+  const colores = ["#b3141f", "#d8323b", "#1f6b3f", "#2f8a52", "#d8a93b", "#f6dc8c"];
+  const capa = document.createElement("div");
+  capa.className = "confeti";
+  for (let i = 0; i < 70; i++) {
+    const p = document.createElement("i");
+    const ang = Math.random() * Math.PI * 2, dist = 90 + Math.random() * 180;
+    p.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;background:${colores[i % colores.length]};` +
+      `--dx:${Math.cos(ang) * dist}px;--dy:${Math.sin(ang) * dist - 80}px;--giro:${Math.random() * 720 - 360}deg;animation-delay:${Math.random() * 120}ms`;
+    capa.appendChild(p);
+  }
+  $("#carta").appendChild(capa);
+  setTimeout(() => capa.remove(), 2200);
 }
 
 /* ---------------- Guirnalda de luces ---------------- */
