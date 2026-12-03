@@ -305,13 +305,14 @@ function pintarCarta(n, d) {
   dlg.scrollTop = 0;
   $("#cerrar").focus();
   const vale = cuerpo.querySelector(".vale");
-  if (vale) requestAnimationFrame(() => iniciarRasca(vale));
+  if (vale) { requestAnimationFrame(() => iniciarRasca(vale)); iniciarCanje(vale); }
 }
 
 /* ---------------- Vale con "rasca y gana" ---------------- */
 const claveRascado = (n) => `adviento-rascado-${n}`;
 function pintarVale(n, v) {
   const rascado = !ENSAYO && localStorage.getItem(claveRascado(n));
+  const canjeado = !ENSAYO && localStorage.getItem(claveCanjeado(n));
   return `
     <div class="vale${rascado ? " descubierto" : ""}" data-dia="${n}">
       <div class="vale-papel">
@@ -319,10 +320,46 @@ function pintarVale(n, v) {
         <p class="vale-por">${esc(v.por)}</p>
         ${v.letra ? `<p class="vale-letra">${esc(v.letra)}</p>` : ""}
         <span class="vale-sello" aria-hidden="true">♡</span>
+        ${canjeado ? sello(canjeado) : ""}
       </div>
       ${rascado ? "" : `<canvas class="vale-rasca" aria-hidden="true"></canvas>`}
     </div>
+    ${canjeado ? "" : `<button type="button" class="vale-resguardo"><span class="tijeras" aria-hidden="true">✂</span> <span class="resguardo-texto">Canjear vale</span></button>`}
     ${rascado ? "" : `<button type="button" class="vale-sin-rascar">¿No puedes rascar? Toca aquí para descubrirlo</button>`}`;
+}
+
+/* ---------------- Canjear: el resguardo se corta y queda el sello ---------------- */
+const claveCanjeado = (n) => `adviento-canjeado-${n}`;
+const fechaBonita = (iso) => new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "long" });
+const sello = (iso) => `<span class="vale-canjeado"><b>Canjeado</b><small>${esc(fechaBonita(iso))}</small></span>`;
+
+function iniciarCanje(vale) {
+  const boton = vale.parentElement.querySelector(".vale-resguardo");
+  if (!boton) return;
+  const texto = boton.querySelector(".resguardo-texto");
+  let armado = null;
+  boton.addEventListener("click", () => {
+    if (!armado) {
+      // Primer toque: pide confirmación, por si ha sido sin querer
+      texto.textContent = "¿Seguro? Toca otra vez para canjearlo";
+      boton.classList.add("armado");
+      armado = setTimeout(() => { armado = null; texto.textContent = "Canjear vale"; boton.classList.remove("armado"); }, 4000);
+      return;
+    }
+    clearTimeout(armado);
+    const iso = new Date().toISOString();
+    if (!ENSAYO) localStorage.setItem(claveCanjeado(vale.dataset.dia), iso);
+    boton.disabled = true;
+    boton.classList.add("cortado");
+    setTimeout(() => {
+      // Pasar el foco al vale para que la carta no salte arriba al quitar el botón
+      vale.tabIndex = -1; vale.focus({ preventScroll: true });
+      boton.remove();
+      vale.querySelector(".vale-papel").insertAdjacentHTML("beforeend", sello(iso));
+      vale.classList.add("recien-canjeado");
+      confeti(vale);
+    }, 650);
+  });
 }
 
 function iniciarRasca(vale) {

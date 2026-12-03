@@ -376,6 +376,41 @@ h1 {
   display: block; margin: .5rem auto 0; padding: .4rem .6rem; border: 0; background: none; cursor: pointer;
   font: inherit; font-size: .85rem; color: #7a6250; text-decoration: underline;
 }
+/* Resguardo para canjear: tira pegada bajo el vale, unida por una línea troquelada */
+.carta .vale:not(.descubierto) + .vale-resguardo { display: none; }
+.carta .vale-resguardo {
+  display: flex; align-items: center; justify-content: center; gap: .5rem; width: calc(100% - 24px);
+  margin: -.5rem auto 0; padding: 1.1rem 1rem .8rem; border: 0; border-top: 3px dotted var(--crema);
+  border-radius: 0 0 var(--r-md) var(--r-md); cursor: pointer; position: relative; z-index: 0;
+  background: linear-gradient(180deg, var(--rojo-osc), #6e0b13); color: var(--oro-claro);
+  font: inherit; font-weight: 700; font-size: 1rem; letter-spacing: .04em;
+  box-shadow: 0 8px 18px rgba(125,12,21,.25); transform-origin: 0 0;
+  animation: asomar .5s .4s ease both;
+}
+.carta .vale-resguardo .tijeras { font-size: 1.25rem; }
+.carta .vale-resguardo.armado { background: linear-gradient(180deg, #8a6416, #6b4a0c); color: #fff; animation: temblor .35s ease; }
+.carta .vale-resguardo.cortado { animation: cortar .65s cubic-bezier(.5,0,.8,.4) forwards; pointer-events: none; }
+@keyframes asomar { from { opacity: 0; transform: translateY(-12px); } }
+@keyframes temblor { 25% { transform: translateX(-4px) rotate(-1deg); } 75% { transform: translateX(4px) rotate(1deg); } }
+@keyframes cortar {
+  30%  { transform: rotate(4deg); }
+  100% { transform: translateY(140px) rotate(22deg); opacity: 0; }
+}
+.carta .vale-canjeado {
+  position: absolute; left: 50%; top: 50%; display: flex; flex-direction: column; align-items: center;
+  padding: .35rem 1rem; border: 3px double var(--oro-claro); border-radius: 8px;
+  color: var(--oro-claro); background: rgba(80,6,12,.92); transform: translate(-50%, -50%) rotate(-12deg);
+  text-transform: uppercase; pointer-events: none; box-shadow: 0 6px 16px rgba(0,0,0,.35); white-space: nowrap;
+}
+.carta .vale-papel:has(.vale-canjeado) > p { opacity: .45; transition: opacity .4s; }
+.carta .vale-canjeado b { font-size: 1.6rem; letter-spacing: .12em; line-height: 1.1; }
+.carta .vale-canjeado small { font-size: .75rem; letter-spacing: .08em; }
+.carta .vale.recien-canjeado .vale-canjeado { animation: sellar .45s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes sellar { from { opacity: 0; transform: translate(-50%, -50%) rotate(-12deg) scale(2.4); } }
+@media (prefers-reduced-motion: reduce) {
+  .carta .vale-resguardo, .carta .vale-resguardo.armado, .carta .vale.recien-canjeado .vale-canjeado { animation: none; }
+  .carta .vale-resguardo.cortado { animation: none; opacity: 0; }
+}
 .confeti { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 .confeti i {
   position: fixed; width: 9px; height: 14px; border-radius: 2px;
