@@ -57,7 +57,7 @@ for (const [num, dia] of Object.entries(dias)) {
   conContenido.push(n);
   if (cache[n] === huella && existsSync(destino)) { console.log(`  día ${n}: sin cambios`); continue; }
   const datos = { ...dia, fotos: fotos.map((f) =>
-    "data:image/jpeg;base64," + execFileSync("python", ["-I", join(raiz, "herramientas", "reducir.py"), C("fotos", f)], { maxBuffer: 64e6 }).toString()) };
+    execFileSync("python", ["-I", join(raiz, "herramientas", "reducir.py"), C("fotos", f)], { maxBuffer: 64e6 }).toString()) };
   await cifrar(datos, destino);
   cache[n] = huella;
   console.log(`  día ${n}: cifrado (${fotos.length} foto/s)`);
