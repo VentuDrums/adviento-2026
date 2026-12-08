@@ -1,12 +1,12 @@
 {
   "llaves": [
     {
-      "sal": "3zAn5F0bQ2Q5FfMEuwpMeQ==",
-      "envuelta": "uXGaNLTwd97ozl5ztrv8kgHT3UZjE7+o8BPe2PqSTBoG2DSXdVUT9yIBHwl3DC/8jzsUnX5fEptS5LXo"
+      "sal": "72uc3JVdT21NGRYYvJW+Ew==",
+      "envuelta": "l1Y7Anh9a9IcbbeA7TszFIrq/LClhiBXQDZGPs0Y+Szb+SItISrMKHbhM+ko+Ns2q0WBd6mgBTWp5nvo"
     },
     {
-      "sal": "GAhmF8M0KrRSywciawiEHA==",
-      "envuelta": "ameSqMwmEFSwI5zBBbfuSYrj0hbQT/JtR87BuZCiSpOoVfvobM/x3b9/BkpmxkJ+q7dBXU3POMxKGw+N"
+      "sal": "K6fhCMPOrhU7NeRP0VwAbQ==",
+      "envuelta": "NKB2PdKYC/u+EQHiG442We/A7zy3imjoOnlUNItMqibhiWLamTrVvIut0lpgGH8OVagWZbfVX6F7TO5y"
     }
   ],
   "dias": [
@@ -16,6 +16,7 @@
     4,
     5,
     6,
-    7
+    7,
+    8
   ]
 }
