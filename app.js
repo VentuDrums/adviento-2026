@@ -280,7 +280,7 @@ function pintarCarta(n, d) {
       ${fotos ? `<div class="fotos ${d.fotos.length > 1 ? "varias" : ""}">${fotos}</div>` : ""}
       ${d.mensaje ? `<div class="mensaje">${parrafos(d.mensaje)}</div>` : ""}
       ${d.vale ? pintarVale(n, d.vale) : ""}
-      ${d.recuerdo ? `<div class="recuerdo"><b>Un recuerdo</b>${parrafos(d.recuerdo)}</div>` : ""}
+      ${d.recuerdo || d.recuerdo_foto ? `<div class="recuerdo"><b>Un recuerdo</b>${d.recuerdo ? parrafos(d.recuerdo) : ""}${d.recuerdo_foto ? `<figure class="recuerdo-foto"><img src="${d.recuerdo_foto}" alt=""></figure>` : ""}</div>` : ""}
       ${principal ? "" : musica}
       ${d.firma !== "" ? `<p class="firma"><span>${esc(d.firma || "Carlos ♡")}</span></p>` : ""}`;
   }

@@ -51,13 +51,15 @@ for (const [num, dia] of Object.entries(dias)) {
   const n = Number(num);
   if (!n || n < 1 || n > 25 || num.startsWith("_")) continue;
   const fotos = dia.fotos || [];
+  const todas = dia.recuerdo_foto ? [...fotos, dia.recuerdo_foto] : fotos;
   const huella = createHash("sha256").update(JSON.stringify(dia)).update(
-    fotos.map((f) => readFileSync(C("fotos", f))).reduce((h, b) => h.update(b), createHash("sha256")).digest("hex")).digest("hex");
+    todas.map((f) => readFileSync(C("fotos", f))).reduce((h, b) => h.update(b), createHash("sha256")).digest("hex")).digest("hex");
   const destino = D(`dia-${String(n).padStart(2, "0")}.bin`);
   conContenido.push(n);
   if (cache[n] === huella && existsSync(destino)) { console.log(`  día ${n}: sin cambios`); continue; }
-  const datos = { ...dia, fotos: fotos.map((f) =>
-    execFileSync("python", ["-I", join(raiz, "herramientas", "reducir.py"), C("fotos", f)], { maxBuffer: 64e6 }).toString()) };
+  const reducir = (f) => execFileSync("python", ["-I", join(raiz, "herramientas", "reducir.py"), C("fotos", f)], { maxBuffer: 64e6 }).toString();
+  const datos = { ...dia, fotos: fotos.map(reducir) };
+  if (dia.recuerdo_foto) datos.recuerdo_foto = reducir(dia.recuerdo_foto);
   await cifrar(datos, destino);
   cache[n] = huella;
   console.log(`  día ${n}: cifrado (${fotos.length} foto/s)`);

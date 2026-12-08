@@ -321,6 +321,8 @@ h1 {
   background: #eef3e6; border-radius: 0 var(--r-md) var(--r-md) 0; font-style: italic; line-height: 1.6;
 }
 .carta .recuerdo p:last-child { margin-bottom: 0; }
+.carta .recuerdo-foto { margin: .75rem auto 0; max-width: 340px; background: #fff; padding: .45rem .45rem .7rem; box-shadow: 0 6px 16px rgba(43,26,18,.2); transform: rotate(1.5deg); }
+.carta .recuerdo-foto img { display: block; width: 100%; height: auto; }
 .carta .recuerdo b { display: block; font-style: normal; font-family: var(--mano); font-size: 1.55rem; color: var(--verde); font-weight: 700; }
 .carta .musica { margin: 1.5rem 0 0; }
 .carta .musica iframe { width: 100%; border: 0; border-radius: var(--r-md); }
