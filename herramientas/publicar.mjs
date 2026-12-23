@@ -32,9 +32,10 @@ for (const palabra of palabras) {
   llaves.push({ sal: Buffer.from(sal).toString("base64"), envuelta: Buffer.concat([Buffer.from(iv), Buffer.from(env)]).toString("base64") });
 }
 
-async function cifrar(obj, ruta) {
+const cifrar = (obj, ruta) => cifrarBytes(new TextEncoder().encode(JSON.stringify(obj)), ruta);
+async function cifrarBytes(bytes, ruta) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, clave, new TextEncoder().encode(JSON.stringify(obj)));
+  const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, clave, bytes);
   writeFileSync(ruta, Buffer.concat([Buffer.from(iv), Buffer.from(c)]));
 }
 
@@ -47,6 +48,7 @@ if (cache.clave !== huellaClave) { for (const k of Object.keys(cache)) delete ca
 await cifrar({ ok: true }, D("comprobar.bin"));
 
 const conContenido = [];
+const conVideo = [];
 for (const [num, dia] of Object.entries(dias)) {
   const n = Number(num);
   if (!n || n < 1 || n > 25 || num.startsWith("_")) continue;
@@ -56,6 +58,14 @@ for (const [num, dia] of Object.entries(dias)) {
     todas.map((f) => readFileSync(C("fotos", f))).reduce((h, b) => h.update(b), createHash("sha256")).digest("hex")).digest("hex");
   const destino = D(`dia-${String(n).padStart(2, "0")}.bin`);
   conContenido.push(n);
+  // El vídeo va en su propio archivo cifrado para que la carta abra rápido
+  if (dia.video) {
+    const nombre = `video-${String(n).padStart(2, "0")}.bin`;
+    const bytes = readFileSync(C(dia.video));
+    const h = createHash("sha256").update(bytes).digest("hex");
+    conVideo.push(nombre);
+    if (cache[nombre] !== h || !existsSync(D(nombre))) { await cifrarBytes(bytes, D(nombre)); cache[nombre] = h; console.log(`  día ${n}: vídeo cifrado`); }
+  }
   if (cache[n] === huella && existsSync(destino)) { console.log(`  día ${n}: sin cambios`); continue; }
   const reducir = (f) => execFileSync("python", ["-I", join(raiz, "herramientas", "reducir.py"), C("fotos", f)], { maxBuffer: 64e6 }).toString();
   const datos = { ...dia, fotos: fotos.map(reducir) };
@@ -67,6 +77,7 @@ for (const [num, dia] of Object.entries(dias)) {
 
 // Quitar días que ya no están en dias.json
 for (const f of readdirSync(D())) {
+  if (/^video-\d+\.bin$/.test(f) && !conVideo.includes(f)) { unlinkSync(D(f)); delete cache[f]; }
   const m = f.match(/^dia-(\d+)\.bin$/);
   if (m && !conContenido.includes(Number(m[1]))) { unlinkSync(D(f)); delete cache[Number(m[1])]; console.log(`  día ${Number(m[1])}: quitado`); }
 }

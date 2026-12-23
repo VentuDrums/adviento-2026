@@ -325,9 +325,18 @@ h1 {
 .carta .recuerdo-foto + .recuerdo-foto { margin-top: 1.5rem; transform: rotate(-1.5deg); }
 .carta .recuerdo-foto img { display: block; width: 100%; height: auto; }
 .carta .recuerdo b { display: block; font-style: normal; font-family: var(--mano); font-size: 1.55rem; color: var(--verde); font-weight: 700; }
+.carta .pelicula { margin: 2rem 0 0; text-align: center; }
+.pelicula-boton {
+  width: 100%; padding: 1.1rem 1rem; border: 2px solid var(--oro); border-radius: var(--r-md); cursor: pointer;
+  background: linear-gradient(160deg, var(--verde), var(--verde-osc)); color: var(--oro-claro); font: inherit; font-size: 1.2rem; font-weight: 600;
+}
+.pelicula-boton:disabled { opacity: .8; cursor: progress; }
+.pelicula video { display: block; width: 100%; max-height: 78dvh; aspect-ratio: 9/16; object-fit: contain; background: var(--verde-osc); border-radius: var(--r-md); scroll-margin-top: 1.5rem; cursor: pointer; }
+.pelicula iframe { display: block; width: 100%; height: 200px; margin-top: .75rem; border: 0; border-radius: var(--r-md); }
+.carta .pelicula-aviso { margin: .75rem 0 0; font-weight: 600; }
 .carta .musica { margin: 1.5rem 0 0; }
 .carta .musica iframe { width: 100%; border: 0; border-radius: var(--r-md); }
-.carta .musica .etiqueta-musica { font-family: var(--mano); font-size: 1.55rem; color: var(--rojo); margin: 0 0 .4rem; }
+.carta .etiqueta-musica { font-family: var(--mano); font-size: 1.55rem; color: var(--rojo); margin: 0 0 .4rem; }
 .carta .espera { text-align: center; padding: 1.25rem 0 .5rem; }
 .carta .espera .grande { width: 88px; height: 88px; margin: 0 auto .5rem; display: block; }
 .carta .espera .fecha { justify-content: center; }

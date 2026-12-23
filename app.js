@@ -115,11 +115,13 @@ async function abrirConPalabra(texto) {
   throw new Error("palabra-incorrecta");
 }
 async function descifrar(ruta) {
+  return JSON.parse(new TextDecoder().decode(await descifrarBytes(ruta)));
+}
+async function descifrarBytes(ruta) {
   const r = await fetch(ruta, { cache: "no-store" });
   if (!r.ok) throw new Error("sin-archivo");
   const bytes = new Uint8Array(await r.arrayBuffer());
-  const plano = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, clave, bytes.slice(12));
-  return JSON.parse(new TextDecoder().decode(plano));
+  return crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, clave, bytes.slice(12));
 }
 async function guardarClave() {
   if (ENSAYO) return;
@@ -280,6 +282,7 @@ function pintarCarta(n, d) {
       ${fotos ? `<div class="fotos ${d.fotos.length > 1 ? "varias" : ""}">${fotos}</div>` : ""}
       ${d.mensaje ? `<div class="mensaje">${parrafos(d.mensaje)}</div>` : ""}
       ${d.vale ? pintarVale(n, d.vale) : ""}
+      ${d.video ? `<div class="pelicula"><p class="etiqueta-musica">♫ ${esc(d.video_texto || "Nuestro vídeo")}</p><button type="button" class="pelicula-boton"><span aria-hidden="true">▶</span> Ver nuestro vídeo</button></div>` : ""}
       ${d.recuerdo || d.recuerdo_foto ? `<div class="recuerdo"><b>Un recuerdo</b>${d.recuerdo ? parrafos(d.recuerdo) : ""}${[].concat(d.recuerdo_foto || []).map((f) => `<figure class="recuerdo-foto"><img src="${f}" alt=""></figure>`).join("")}</div>` : ""}
       ${principal ? "" : musica}
       ${d.firma !== "" ? `<p class="firma"><span>${esc(d.firma || "Carlos ♡")}</span></p>` : ""}`;
@@ -306,6 +309,69 @@ function pintarCarta(n, d) {
   $("#cerrar").focus();
   const vale = cuerpo.querySelector(".vale");
   if (vale) { requestAnimationFrame(() => iniciarRasca(vale)); iniciarCanje(vale); }
+  soltarPelicula();
+  if (d?.video) iniciarPelicula(n, d);
+}
+
+/* ---------------- Vídeo con la canción de fondo ---------------- */
+// El vídeo es mudo y la canción suena en el reproductor de YouTube de debajo:
+// el vídeo arranca y se para cuando lo hace la canción.
+let soltarPelicula = () => {};
+function iniciarPelicula(n, d) {
+  const caja = $("#carta-cuerpo .pelicula");
+  const boton = caja.querySelector("button");
+  const carga = descifrarBytes(`datos/video-${String(n).padStart(2, "0")}.bin`);
+  carga.catch(() => {});
+  let cerrado = false, url = "", alMensaje = null, aviso = 0, pulso = 0;
+  soltarPelicula = () => {
+    cerrado = true; clearTimeout(aviso); clearInterval(pulso);
+    if (alMensaje) removeEventListener("message", alMensaje);
+    if (url) URL.revokeObjectURL(url);
+    soltarPelicula = () => {};
+  };
+  boton.addEventListener("click", async () => {
+    boton.disabled = true; boton.textContent = "Preparando el vídeo…";
+    let bytes;
+    try { bytes = await carga.catch(() => descifrarBytes(`datos/video-${String(n).padStart(2, "0")}.bin`)); }
+    catch { if (!cerrado) { boton.disabled = false; boton.textContent = "No ha cargado. Toca para reintentar"; } return; }
+    if (cerrado) return;
+    url = URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
+    const yt = d.video_cancion.match(/(?:youtu\.be\/|[?&]v=)([\w-]{11})/)[1];
+    const inicio = aSegundos(new URL(d.video_cancion).searchParams.get("t"));
+    const origen = "https://www.youtube-nocookie.com";
+    const params = new URLSearchParams({ rel: "0", playsinline: "1", autoplay: "1", enablejsapi: "1", start: inicio, origin: location.origin });
+    boton.remove();
+    caja.insertAdjacentHTML("beforeend", `
+      <video muted playsinline preload="auto" src="${url}"></video>
+      <p class="pelicula-aviso" hidden>Dale al play de la canción, aquí debajo, y empezará el vídeo ♡</p>
+      <iframe src="${origen}/embed/${yt}?${params}" title="Canción del vídeo" allow="autoplay; encrypted-media; picture-in-picture"></iframe>`);
+    const video = caja.querySelector("video"), marco = caja.querySelector("iframe"), nota = caja.querySelector(".pelicula-aviso");
+    const orden = (o) => marco.contentWindow?.postMessage(JSON.stringify(o), origen);
+    const mandar = (func) => orden({ event: "command", func, args: [] });
+    video.muted = true;
+    // YouTube solo avisa de su estado después de recibir "listening"
+    pulso = setInterval(() => orden({ event: "listening", id: 1, channel: "widget" }), 500);
+    let estado = null;
+    alMensaje = (e) => {
+      if (e.origin !== origen || e.source !== marco.contentWindow) return;
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      clearInterval(pulso);
+      const nuevo = m.event === "onStateChange" ? m.info : m.info?.playerState;
+      if (nuevo == null || nuevo === estado) return;
+      estado = nuevo;
+      if (estado === 1) { clearTimeout(aviso); nota.hidden = true; if (!video.ended) video.play().catch(() => {}); }
+      else if (estado === 2 || estado === 3) video.pause();
+    };
+    addEventListener("message", alMensaje);
+    aviso = setTimeout(() => { nota.hidden = false; }, 4000);
+    // Tocar el vídeo: pausa, sigue o (si ha acabado) lo repite
+    video.addEventListener("click", () => {
+      if (video.ended) { video.currentTime = 0; orden({ event: "command", func: "seekTo", args: [inicio, true] }); mandar("playVideo"); video.play().catch(() => {}); }
+      else if (video.paused) { mandar("playVideo"); video.play().catch(() => {}); }
+      else { mandar("pauseVideo"); video.pause(); }
+    });
+    video.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
 }
 
 /* ---------------- Vale con "rasca y gana" ---------------- */
@@ -459,7 +525,7 @@ function pintarGuirnaldas() {
 pintarGuirnaldas();
 addEventListener("resize", pintarGuirnaldas);
 $("#cerrar").addEventListener("click", () => $("#carta").close());
-$("#carta").addEventListener("close", () => { $("#carta-cuerpo").innerHTML = ""; mostrarCalendario(); });
+$("#carta").addEventListener("close", () => { soltarPelicula(); $("#carta-cuerpo").innerHTML = ""; mostrarCalendario(); });
 $("#carta").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 /* ---------------- Nieve ---------------- */
