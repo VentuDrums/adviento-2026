@@ -313,63 +313,36 @@ function pintarCarta(n, d) {
   if (d?.video) iniciarPelicula(n, d);
 }
 
-/* ---------------- Vídeo con la canción de fondo ---------------- */
-// El vídeo es mudo y la canción suena en el reproductor de YouTube de debajo:
-// el vídeo arranca y se para cuando lo hace la canción.
+// El vídeo lleva la canción dentro. Se descifra al abrir el día y se ve al tocar el botón.
 let soltarPelicula = () => {};
 function iniciarPelicula(n, d) {
   const caja = $("#carta-cuerpo .pelicula");
   const boton = caja.querySelector("button");
-  const carga = descifrarBytes(`datos/video-${String(n).padStart(2, "0")}.bin`);
+  const fichero = `datos/video-${String(n).padStart(2, "0")}.bin`;
+  const carga = descifrarBytes(fichero);
   carga.catch(() => {});
-  let cerrado = false, url = "", alMensaje = null, aviso = 0, pulso = 0;
+  let cerrado = false, url = "";
   soltarPelicula = () => {
-    cerrado = true; clearTimeout(aviso); clearInterval(pulso);
-    if (alMensaje) removeEventListener("message", alMensaje);
+    cerrado = true;
+    caja.querySelector("video")?.pause();
     if (url) URL.revokeObjectURL(url);
     soltarPelicula = () => {};
   };
   boton.addEventListener("click", async () => {
     boton.disabled = true; boton.textContent = "Preparando el vídeo…";
     let bytes;
-    try { bytes = await carga.catch(() => descifrarBytes(`datos/video-${String(n).padStart(2, "0")}.bin`)); }
+    try { bytes = await carga.catch(() => descifrarBytes(fichero)); }
     catch { if (!cerrado) { boton.disabled = false; boton.textContent = "No ha cargado. Toca para reintentar"; } return; }
     if (cerrado) return;
     url = URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
-    const yt = d.video_cancion.match(/(?:youtu\.be\/|[?&]v=)([\w-]{11})/)[1];
-    const inicio = aSegundos(new URL(d.video_cancion).searchParams.get("t"));
-    const origen = "https://www.youtube-nocookie.com";
-    const params = new URLSearchParams({ rel: "0", playsinline: "1", autoplay: "1", enablejsapi: "1", start: inicio, origin: location.origin });
     boton.remove();
     caja.insertAdjacentHTML("beforeend", `
-      <video muted playsinline preload="auto" src="${url}"></video>
-      <p class="pelicula-aviso" hidden>Dale al play de la canción, aquí debajo, y empezará el vídeo ♡</p>
-      <iframe src="${origen}/embed/${yt}?${params}" title="Canción del vídeo" allow="autoplay; encrypted-media; picture-in-picture"></iframe>`);
-    const video = caja.querySelector("video"), marco = caja.querySelector("iframe"), nota = caja.querySelector(".pelicula-aviso");
-    const orden = (o) => marco.contentWindow?.postMessage(JSON.stringify(o), origen);
-    const mandar = (func) => orden({ event: "command", func, args: [] });
-    video.muted = true;
-    // YouTube solo avisa de su estado después de recibir "listening"
-    pulso = setInterval(() => orden({ event: "listening", id: 1, channel: "widget" }), 500);
-    let estado = null;
-    alMensaje = (e) => {
-      if (e.origin !== origen || e.source !== marco.contentWindow) return;
-      let m; try { m = JSON.parse(e.data); } catch { return; }
-      clearInterval(pulso);
-      const nuevo = m.event === "onStateChange" ? m.info : m.info?.playerState;
-      if (nuevo == null || nuevo === estado) return;
-      estado = nuevo;
-      if (estado === 1) { clearTimeout(aviso); nota.hidden = true; if (!video.ended) video.play().catch(() => {}); }
-      else if (estado === 2 || estado === 3) video.pause();
-    };
-    addEventListener("message", alMensaje);
-    aviso = setTimeout(() => { nota.hidden = false; }, 4000);
-    // Tocar el vídeo: pausa, sigue o (si ha acabado) lo repite
-    video.addEventListener("click", () => {
-      if (video.ended) { video.currentTime = 0; orden({ event: "command", func: "seekTo", args: [inicio, true] }); mandar("playVideo"); video.play().catch(() => {}); }
-      else if (video.paused) { mandar("playVideo"); video.play().catch(() => {}); }
-      else { mandar("pauseVideo"); video.pause(); }
-    });
+      <video controls playsinline preload="auto" src="${url}"></video>
+      <p class="pelicula-aviso" hidden>Dale al play para empezar ♡</p>`);
+    const video = caja.querySelector("video"), nota = caja.querySelector(".pelicula-aviso");
+    video.addEventListener("play", () => { nota.hidden = true; });
+    // Si el móvil no deja arrancar solo con sonido, se pide un toque más
+    video.play().catch(() => { if (!cerrado) nota.hidden = false; });
     video.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 }

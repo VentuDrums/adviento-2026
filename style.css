@@ -331,8 +331,7 @@ h1 {
   background: linear-gradient(160deg, var(--verde), var(--verde-osc)); color: var(--oro-claro); font: inherit; font-size: 1.2rem; font-weight: 600;
 }
 .pelicula-boton:disabled { opacity: .8; cursor: progress; }
-.pelicula video { display: block; width: 100%; max-height: 78dvh; aspect-ratio: 9/16; object-fit: contain; background: var(--verde-osc); border-radius: var(--r-md); scroll-margin-top: 1.5rem; cursor: pointer; }
-.pelicula iframe { display: block; width: 100%; height: 200px; margin-top: .75rem; border: 0; border-radius: var(--r-md); }
+.pelicula video { display: block; width: 100%; max-height: 78dvh; aspect-ratio: 9/16; object-fit: contain; background: var(--verde-osc); border-radius: var(--r-md); scroll-margin-top: 1.5rem; }
 .carta .pelicula-aviso { margin: .75rem 0 0; font-weight: 600; }
 .carta .musica { margin: 1.5rem 0 0; }
 .carta .musica iframe { width: 100%; border: 0; border-radius: var(--r-md); }
